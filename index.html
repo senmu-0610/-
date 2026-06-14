@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>人生弹幕系统</title>
+    <style>
+      :root {
+        --bg-0: #080914;
+        --bg-1: #10162f;
+        --panel: rgba(13, 18, 38, 0.72);
+        --panel-strong: rgba(22, 27, 52, 0.88);
+        --text: #f7fbff;
+        --muted: rgba(241, 246, 255, 0.72);
+        --line: rgba(255, 255, 255, 0.08);
+        --pink: #ff4fd8;
+        --cyan: #38d9ff;
+        --mint: #66ffc2;
+        --yellow: #ffe66d;
+        --orange: #ff9d4d;
+        --red: #ff5d73;
+        --shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
+        --radius-xl: 28px;
+        --radius-lg: 22px;
+        --radius-md: 16px;
+        --radius-sm: 12px;
+        --glow: 0 0 32px rgba(56, 217, 255, 0.25), 0 0 72px rgba(255, 79, 216, 0.12);
+      }
+
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0; min-height: 100%;
+        background: radial-gradient(circle at 15% 20%, rgba(255, 79, 216, 0.22), transparent 26%), radial-gradient(circle at 82% 16%, rgba(56, 217, 255, 0.22), transparent 22%), linear-gradient(160deg, #050710 0%, #0a1020 42%, #050710 100%);
+        color: var(--text); font-family: Inter, "PingFang SC", sans-serif; overflow: hidden;
+      }
+
+      .app { position: relative; height: 100vh; padding: 20px; }
+      .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+      .brand { display: flex; align-items: center; gap: 14px; }
+      .brand-badge { width: 54px; height: 54px; border-radius: 18px; display: grid; place-items: center; font-size: 26px; background: linear-gradient(135deg, rgba(255, 79, 216, 0.95), rgba(56, 217, 255, 0.92)); box-shadow: var(--glow); }
+      .brand h1 { margin: 0; font-size: 22px; letter-spacing: 0.06em; }
+      .brand p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+      .layout { height: calc(100vh - 92px); display: grid; grid-template-columns: 300px minmax(0, 1fr) 320px; gap: 16px; }
+      .panel { position: relative; border-radius: var(--radius-xl); border: 1px solid rgba(255, 255, 255, 0.1); background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03)), var(--panel); box-shadow: var(--shadow); backdrop-filter: blur(22px); overflow: hidden; display: flex; flex-direction: column; }
+      
+      .sidebar { padding: 18px; gap: 14px; }
+      .section-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+      .section-title h2 { margin: 0; font-size: 15px; }
+      
+      .mode-grid { display: grid; gap: 10px; }
+      .mode-button { width: 100%; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 18px; color: var(--text); padding: 12px; text-align: left; cursor: pointer; background: rgba(255,255,255,0.03); transition: all 0.2s; }
+      .mode-button.active { border-color: var(--cyan); box-shadow: 0 0 16px rgba(56, 217, 255, 0.3); background: rgba(56, 217, 255, 0.08); }
+      
+      .control-card { border-radius: 16px; padding: 12px; border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.02); margin-bottom: 10px; }
+      .control-card label { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; }
+      
+      .center { display: grid; grid-template-rows: auto 1fr; gap: 16px; min-width: 0; }
+      .hero { padding: 12px 18px; display: flex; align-items: center; justify-content: space-between; background: rgba(255,255,255,0.02); border-radius: 20px; border: 1px solid rgba(255,255,255,0.05); }
+      .hero h3 { margin: 0; font-size: 16px; }
+      .status-led { width: 10px; height: 10px; border-radius: 50%; background: var(--red); display: inline-block; margin-right: 6px; }
+      .status-led.active { background: var(--mint); box-shadow: 0 0 10px var(--mint); }
+      
+      .btn { appearance: none; border: 0; border-radius: 999px; padding: 10px 20px; cursor: pointer; color: #061019; font-weight: 700; background: linear-gradient(135deg, #8ff5ff 0%, #ff8fea 100%); transition: transform 0.2s; }
+      .btn:hover { transform: translateY(-1px); }
+      .btn:disabled { background: #333; color: #888; cursor: not-allowed; transform: none; }
+      .btn.secondary { color: var(--text); background: rgba(255,255,255,0.08); border: 1px solid rgba(255, 255, 255, 0.12); }
+      
+      .camera-shell { position: relative; border-radius: 24px; overflow: hidden; background: #000; border: 1px solid rgba(255,255,255,0.1); }
+      .camera-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+      .overlay-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
+      .danmaku-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; z-index: 20; }
+      
+      /* 优化后的CSS平滑滚动弹幕 */
+      .danmaku { 
+        position: absolute; 
+        left: 100%; 
+        white-space: nowrap; 
+        padding: 8px 18px; 
+        border-radius: 999px; 
+        font-weight: 800; 
+        color: #fff; 
+        background: rgba(8, 10, 24, 0.82); 
+        border: 1.5px solid rgba(255,255,255,0.2); 
+        font-size: 15px; 
+        box-shadow: 0 6px 16px rgba(0,0,0,0.4); 
+        will-change: transform;
+        animation: danmakuWalk linear forwards;
+      }
+      
+      @keyframes danmakuWalk {
+        0% { transform: translateX(0); }
+        100% { transform: translateX(-160vw); }
+      }
+      
+      .face-box { position: absolute; border: 2px solid var(--cyan); border-radius: 12px; box-shadow: 0 0 12px var(--cyan); transition: all 0.1s ease-out; }
+      .face-box .label { position: absolute; top: -28px; left: 0; background: rgba(8,12,28,0.85); padding: 3px 8px; border-radius: 6px; font-size: 11px; border: 1px solid var(--cyan); white-space: nowrap; color: #fff; }
+      
+      .right-panel { padding: 16px; display: flex; flex-direction: column; height: 100%; }
+      .highlight-scroll { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+      .shot-card { background: rgba(255,255,255,0.05); border-radius: 16px; border: 1px solid rgba(255,255,255,0.1); overflow: hidden; position: relative; animation: slideIn 0.3s ease-out; }
+      .shot-card img { width: 100%; height: 150px; object-fit: cover; display: block; }
+      .shot-card .meta { padding: 10px; font-size: 12px; background: rgba(0,0,0,0.4); }
+      .shot-card .meta strong { color: var(--yellow); display: block; margin-bottom: 4px; font-size: 13px; }
+      
+      /* 核心录入弹窗 */
+      .modal-mask { position: fixed; inset: 0; background: rgba(4,6,15,0.85); backdrop-filter: blur(12px); display: none; place-items: center; z-index: 9999; }
+      .modal-mask.open { display: grid; }
+      .modal-box { width: 460px; background: var(--panel-strong); border: 1px solid rgba(255,255,255,0.15); border-radius: var(--radius-xl); padding: 28px; box-shadow: var(--shadow); position: relative; text-align: center; }
+      .modal-box h3 { margin: 0 0 8px; font-size: 20px; color: #fff; }
+      .modal-box p { font-size: 13px; color: var(--muted); margin: 0 0 20px; line-height: 1.5; }
+      
+      .modal-step { display: none; }
+      .modal-step.active { display: block; }
+      
+      .input-group { margin-bottom: 20px; text-align: left; }
+      .input-group label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+      .input-group input { width: 100%; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); padding: 12px; border-radius: 12px; color: #fff; font-size: 15px; outline: none; }
+      .input-group input:focus { border-color: var(--cyan); }
+      
+      .progress-container { width: 100%; background: rgba(255,255,255,0.08); height: 8px; border-radius: 99px; overflow: hidden; margin: 15px 0; }
+      .progress-bar { width: 0%; height: 100%; background: linear-gradient(90deg, var(--cyan), var(--pink)); transition: width 0.1s linear; }
+      
+      .btn-group { display: flex; gap: 12px; justify-content: center; margin-top: 15px; }
+      .system-log { font-size: 11px; font-family: monospace; color: #a6ffcb; max-height: 120px; overflow-y: auto; text-align: left; background: rgba(0,0,0,0.3); padding: 8px; border-radius: 8px; margin-top: 15px; }
+      @keyframes slideIn { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+  </head>
+  <body>
+    <div class="app">
+      <div class="topbar">
+        <div class="brand">
+          <div class="brand-badge">🔮</div>
+          <div>
+            <h1>人生弹幕系统</h1>
+            <p>基于人脸面部表情及高能动作的实时社交吐槽互动舱</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <div class="pill">⚙️ 引擎状态: <span id="engineStatus" style="color:var(--orange)">正在加载模型...</span></div>
+          <div class="pill">👥 已录入: <span id="enrollCount" style="color:var(--mint)">0人</span></div>
+        </div>
+      </div>
+
+      <div class="layout">
+        <div class="panel sidebar">
+          <div class="section-title">
+            <h2>🎭 吐槽风格模式</h2>
+          </div>
+          <div class="mode-grid" id="modeGrid"></div>
+          
+          <div style="margin-top: 10px;">
+            <div class="control-card">
+              <label>🎬 自动截图高能墙</label>
+              <button class="btn secondary" style="width:100%; padding:6px;" id="autoShotToggle">已开启</button>
+            </div>
+            <div class="control-card">
+              <label>🌊 弹幕刷屏密度</label>
+              <button class="btn secondary" style="width:100%; padding:6px;" id="densityToggle">高密度模式</button>
+            </div>
+          </div>
+          <div class="system-log" id="eventLog">正在加载 AI 人脸特征核心包...</div>
+        </div>
+
+        <div class="center">
+          <div class="hero">
+            <div style="display:flex; align-items:center;">
+              <span class="status-led" id="statusLed"></span>
+              <div>
+                <h3 id="heroTitle">摄像头初始闭合</h3>
+                <p style="margin:2px 0 0; font-size:12px; color:var(--muted);" id="heroDesc">请等待模型下载完毕后，点击右侧开启按钮。</p>
+              </div>
+            </div>
+            <div>
+              <button class="btn" id="cameraBtn" disabled>正在初始化...</button>
+            </div>
+          </div>
+
+          <div class="panel camera-shell">
+            <video class="camera-video" id="cameraVideo" autoplay muted playsinline></video>
+            <div class="overlay-layer" id="overlayLayer"></div>
+            <div class="danmaku-layer" id="danmakuLayer"></div>
+          </div>
+        </div>
+
+        <div class="panel right-panel">
+          <div class="section-title">
+            <h2>🔥 现场高能截图墙</h2>
+            <span id="shotCounter">0张</span>
+          </div>
+          <div class="highlight-scroll" id="highlightList"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-mask" id="onboardModal">
+      <div class="modal-box">
+        <h3 id="modalTitle">输入录入人脸昵称</h3>
+        <p id="modalDesc">绑定身份后，系统生成的全屏弹幕中将精准定位显示对应的录入姓名！</p>
+        
+        <div class="modal-step active" id="stepName">
+          <div class="input-group">
+            <label for="nicknameInput">用户专属昵称</label>
+            <input type="text" id="nicknameInput" placeholder="例如：阿岚 / 气氛组组长" />
+          </div>
+          <button class="btn" id="startEnrollBtn" style="width: 100%;">确定录入</button>
+        </div>
+
+        <div class="modal-step" id="stepRecording">
+          <div style="font-size: 36px; margin-bottom: 10px;">📸</div>
+          <div style="font-weight: bold; color: var(--cyan); margin-bottom: 5px;" id="recordStatusText">正在进行 3 秒人脸特征解算...</div>
+          <div class="progress-container">
+            <div class="progress-bar" id="enrollProgress"></div>
+          </div>
+          <p style="font-size:12px; color:var(--pink);">请正对镜头，随意变换微表情 3 秒钟</p>
+        </div>
+
+        <div class="modal-step" id="stepContinue">
+          <div style="font-size: 42px; color: var(--mint); margin-bottom: 10px;">✓</div>
+          <h4 style="margin: 0 0 10px; color: #fff;">绑定成功！</h4>
+          <p>是否需要继续录入下一位好友的人脸昵称？</p>
+          <div class="btn-group">
+            <button class="btn secondary" id="btnFinishOnboard">不添加，直接开启系统</button>
+            <button class="btn" id="btnContinueOnboard">继续添加人脸</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <canvas id="captureCanvas" style="display:none;" width="640" height="480"></canvas>
+    <script src="app.js"></script>
+  </body>
+</html>
